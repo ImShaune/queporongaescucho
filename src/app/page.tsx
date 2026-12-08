@@ -1,69 +1,95 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+import { songs } from "@/data/songs";
+import { enviarQueja } from "./actions";
 
-export default function Home() {
+// Fecha de inicio de la serie. La recomendación N se calcula desde acá.
+const INICIO = Date.UTC(2026, 11, 1);
+
+function numeroDelDia() {
+  const hoy = new Date();
+  const hoyUTC = Date.UTC(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+  return Math.floor((hoyUTC - INICIO) / 86_400_000) + 1;
+}
+
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ enviada?: string }>;
+}) {
+  const { enviada } = await searchParams;
+  const n = numeroDelDia();
+  const cancion = songs[(n - 1) % songs.length];
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.tsx</code> file.
-          </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="pagina">
+      <section className="recomendacion">
+        <h1 className="titulo">
+          Recomendación número {n}:
+          <span className="titulo-cancion">
+            {" "}
+            {cancion.artista} - {cancion.titulo}
+          </span>
+        </h1>
+
+        <div className="caratula">
+          {/* Reemplazar por la carátula real cuando esté el paso de la API */}
+          <span>{cancion.artista}</span>
         </div>
-        <div className={styles.ctas}>
+
+        <p className="descripcion">{cancion.descripcion}</p>
+
+        <div className="links">
           <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
+            className="boton"
+            href={cancion.spotify}
             target="_blank"
             rel="noopener noreferrer"
           >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
+            Escuchar en Spotify
           </a>
           <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
+            className="boton boton-secundario"
+            href={cancion.youtube}
             target="_blank"
             rel="noopener noreferrer"
           >
-            Documentation
+            Buscar en YouTube
           </a>
         </div>
-      </main>
-    </div>
+      </section>
+
+      <section className="quejas">
+        <h2 className="subtitulo">Libro de quejas</h2>
+
+        {enviada === "1" && (
+          <p role="status">Gracias, tu queja fue registrada.</p>
+        )}
+
+        <form className="formulario" action={enviarQueja}>
+          <label className="campo">
+            <span>Nombre</span>
+            <input name="nombre" type="text" required maxLength={60} />
+          </label>
+
+          <label className="campo">
+            <span>Tu queja</span>
+            <textarea name="texto" required maxLength={1000} rows={5} />
+          </label>
+
+          {/* Campo trampa: invisible para humanos, los bots lo completan. */}
+          <input
+            name="web"
+            type="text"
+            tabIndex={-1}
+            autoComplete="off"
+            aria-hidden="true"
+            style={{ position: "absolute", left: "-9999px" }}
+          />
+
+          <button className="boton" type="submit">
+            Enviar queja
+          </button>
+        </form>
+      </section>
+    </main>
   );
 }
