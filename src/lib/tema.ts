@@ -1,3 +1,5 @@
+import { descripcionGenius } from "@/lib/genius";
+
 // Secciones que suelen describir el contenido de la canción.
 const SECCIONES_TEMA =
     /letra|tem[aá]tica|significado|interpretaci[oó]n|mensaje|an[aá]lisis|contenido/i;
@@ -65,10 +67,14 @@ function temaDeIntroduccion(texto: string): string | null {
     return oraciones.length > 0 ? oraciones.slice(0, 2).join(" ") : null;
 }
 
-export async function obtenerTema(
+// Descripción específica de la canción. Devuelve null si no encuentra nada.
+export async function obtenerTemaExacto(
     artista: string,
     titulo: string
 ): Promise<string | null> {
+    const desdeGenius = await descripcionGenius(artista, titulo);
+    if (desdeGenius) return desdeGenius;
+
     const intentos = [
         `${titulo} (canción de ${artista})`,
         `${titulo} (canción)`,
@@ -77,7 +83,31 @@ export async function obtenerTema(
     for (const t of intentos) {
         const texto = await articuloCompleto(t);
         if (!texto) continue;
-        return temaDeSecciones(texto) ?? temaDeIntroduccion(texto);
+        const tema = temaDeSecciones(texto) ?? temaDeIntroduccion(texto);
+        if (tema) return tema;
     }
     return null;
+}
+
+// Resumen general del artista, usado cuando no hay descripción de la canción.
+export async function obtenerResumenArtista(
+    artista: string
+): Promise<string | null> {
+    const slug = encodeURIComponent(artista.replace(/ /g, "_"));
+    try {
+        const res = await fetch(
+            `https://es.wikipedia.org/api/rest_v1/page/summary/${slug}`,
+            {
+                cache: "no-store",
+                headers: { "User-Agent": "libro-de-quejas/1.0 (uso personal)" },
+            }
+        );
+        if (!res.ok) return null;
+
+        const data = (await res.json()) as { type?: string; extract?: string };
+        if (data.type === "disambiguation" || !data.extract) return null;
+        return data.extract.trim();
+    } catch {
+        return null;
+    }
 }

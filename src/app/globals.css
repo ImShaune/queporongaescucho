@@ -51,6 +51,7 @@ a {
   gap: 1.25rem;
 }
 
+/* Encabezado de la recomendación */
 .titulo {
   font-size: 1.5rem;
   font-weight: 700;
@@ -64,6 +65,21 @@ a {
   margin-top: 0.25rem;
   font-size: 1.125rem;
   font-weight: 500;
+  position: relative;
+  width: fit-content;
+}
+
+/* Línea que se dibuja debajo del título al cargar la página. */
+.titulo-cancion::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -4px;
+  width: 100%;
+  height: 1px;
+  background: var(--cian);
+  transform-origin: left;
+  animation: dibujar 500ms ease-out 300ms both;
 }
 
 .subtitulo {
@@ -72,6 +88,7 @@ a {
   margin: 0;
 }
 
+/* Carátula */
 .caratula {
   width: 100%;
   aspect-ratio: 1 / 1;
@@ -85,19 +102,68 @@ a {
   font-size: 0.875rem;
   text-align: center;
   padding: 1rem;
+  animation: aparecer 500ms ease-out 80ms both;
 }
 
 .caratula img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform 300ms ease-out;
+}
+
+.caratula:hover img {
+  transform: scale(1.02);
+}
+
+/* Descripción, timeline y "Ver más" */
+.detalle {
+  display: grid;
+  gap: 0.5rem;
+  align-content: start;
 }
 
 .descripcion {
-  margin: 0;
   max-width: 72ch;
+  margin: 0;
 }
 
+/* Al abrir "Ver más", el texto completo aparece con una leve entrada. */
+.descripcion.abierto {
+  animation: desplegar 320ms ease-out;
+}
+
+/* Al tocar "Ver menos", el texto completo se desvanece antes de recortarse. */
+.descripcion.cerrando {
+  animation: plegar 320ms ease-in forwards;
+}
+
+.ver-mas {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cian);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.ver-mas:focus-visible {
+  outline: 2px solid var(--cian);
+  outline-offset: 2px;
+}
+
+.preview {
+  display: block;
+  width: 100%;
+  height: 54px;
+  margin: 0;
+  color-scheme: dark;
+}
+
+/* Botones */
 .links {
   display: grid;
   gap: 0.75rem;
@@ -118,7 +184,12 @@ a {
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
-  transition: transform 200ms ease-out, box-shadow 200ms ease-out;
+  transition: transform 200ms ease-out, opacity 200ms ease-out;
+}
+
+.boton:hover {
+  opacity: 0.85;
+  transform: translateY(-1px);
 }
 
 .boton:active {
@@ -167,19 +238,7 @@ a:focus-visible {
   outline-offset: 2px;
 }
 
-/* Desktop: dos secciones en columnas. */
-@media (min-width: 768px) {
-  .pagina {
-    padding-inline: 1.5rem;
-    grid-template-columns: 1fr 1fr;
-    align-items: start;
-  }
-
-  .links {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
+/* Libro de quejas */
 .subtitulo-chico {
   font-size: 1.125rem;
   font-weight: 600;
@@ -192,19 +251,33 @@ a:focus-visible {
   margin: 0;
 }
 
-.lista-quejas {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0.75rem;
-}
-
+/* Tarjeta de queja: avatar a la izquierda, contenido a la derecha. */
 .queja {
+  display: grid;
+  grid-template-columns: 2.5rem 1fr;
+  gap: 0.75rem;
+  align-items: start;
   padding: 1rem;
   border-radius: var(--radio-sm);
   border: 1px solid var(--gris-medio);
   background: var(--gris-oscuro);
+}
+
+.avatar {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--cian);
+  color: var(--negro);
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.queja-contenido {
+  min-width: 0;
 }
 
 .queja-meta {
@@ -219,6 +292,47 @@ a:focus-visible {
   overflow-wrap: anywhere;
 }
 
+/* Franja de quejas que se desplaza de izquierda a derecha sin parar. */
+.marquee {
+  overflow: hidden;
+  width: 100%;
+  padding: 0.25rem 0;
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: deslizar max(20s, calc(var(--cantidad, 1) * 6s)) linear infinite;
+}
+
+.marquee:hover .marquee-track {
+  animation-play-state: paused;
+}
+
+.marquee-grupo {
+  list-style: none;
+  margin: 0;
+  padding: 0 0.75rem 0 0;
+  display: flex;
+  gap: 0.75rem;
+}
+
+.marquee .queja {
+  width: 17rem;
+  flex-shrink: 0;
+  height: 100%;
+}
+
+/* Pie de página */
+.pie {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--gris-medio);
+  font-size: 0.875rem;
+  color: var(--gris-claro);
+  text-align: center;
+}
+
 .pie a {
   color: inherit;
   text-decoration: underline;
@@ -229,9 +343,108 @@ a:focus-visible {
   opacity: 0.8;
 }
 
+/* Animaciones */
+@keyframes subir {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes dibujar {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes desplegar {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes plegar {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes deslizar {
+  from {
+    transform: translateX(-50%);
+  }
+
+  to {
+    transform: translateX(0);
+  }
+}
+
+.recomendacion {
+  animation: subir 420ms ease-out both;
+}
+
+.quejas {
+  animation: subir 420ms ease-out 120ms both;
+}
+
+/* Desktop: dos secciones en columnas. */
+@media (min-width: 768px) {
+  .pagina {
+    padding-inline: 1.5rem;
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+
+  .links {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Con movimiento reducido, las quejas se muestran en una lista desplazable. */
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
     animation: none !important;
+  }
+
+  .marquee {
+    overflow-x: auto;
+  }
+
+  .marquee-grupo[aria-hidden="true"] {
+    display: none;
   }
 }

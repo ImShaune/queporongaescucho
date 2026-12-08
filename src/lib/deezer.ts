@@ -4,11 +4,13 @@ export type Candidata = {
     caratula: string | null;
     linkDeezer: string | null;
     explicit: boolean;
+    preview: string | null;
 };
 
 type TrackDeezer = {
     title: string;
     link?: string;
+    preview?: string;
     explicit_lyrics?: boolean;
     artist?: { name?: string };
     album?: { cover_xl?: string };
@@ -31,5 +33,6 @@ export async function obtenerCandidatas(genreId: number): Promise<Candidata[]> {
             caratula: t.album?.cover_xl ?? null,
             linkDeezer: t.link ?? null,
             explicit: Boolean(t.explicit_lyrics),
+            preview: t.preview ?? null,
         }));
 }

@@ -1,5 +1,7 @@
+import type { CSSProperties } from "react";
 import { sql } from "@/lib/db";
 import { getRecomendacionDelDia } from "@/lib/recomendacion";
+import Detalle from "@/components/detalle";
 import { enviarQueja } from "./actions";
 
 // Fecha de inicio de la serie. La recomendación N se calcula desde acá.
@@ -19,12 +21,19 @@ type Queja = {
 };
 
 function formatearFecha(iso: string) {
-  return new Date(iso).toLocaleDateString("es-AR", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "America/Argentina/Buenos_Aires",
-  });
+  // Argentina usa UTC-3 todo el año (sin horario de verano), así que alcanza con restar 3 horas.
+  const d = new Date(new Date(iso).getTime() - 3 * 60 * 60 * 1000);
+
+  const dia = d.getUTCDate();
+  const mes = d.getUTCMonth() + 1;
+  const anio = d.getUTCFullYear();
+
+  const horas24 = d.getUTCHours();
+  const periodo = horas24 >= 12 ? "p.m." : "a.m.";
+  const horas = horas24 % 12 || 12;
+  const minutos = String(d.getUTCMinutes()).padStart(2, "0");
+
+  return `${dia}.${mes}.${anio} - ${horas}:${minutos} ${periodo}`;
 }
 
 export default async function Home({
@@ -79,9 +88,7 @@ export default async function Home({
               )}
             </div>
 
-            {cancion.descripcion && (
-              <p className="descripcion">{cancion.descripcion}</p>
-            )}
+            <Detalle texto={cancion.descripcion} previewUrl={cancion.previewUrl} />
 
             <div className="links">
               <a
@@ -109,7 +116,9 @@ export default async function Home({
             </div>
           </>
         ) : (
-          <p role="alert">No pudimos cargar la recomendación de hoy. Probá más tarde.</p>
+          <p role="alert">
+            No pudimos cargar la recomendación de hoy. Probá más tarde.
+          </p>
         )}
       </section>
 
@@ -157,22 +166,45 @@ export default async function Home({
         {quejas.length === 0 ? (
           <p className="vacio">Todavía no hay quejas publicadas.</p>
         ) : (
-          <ul className="lista-quejas">
-            {quejas.map((q) => (
-              <li key={q.id} className="queja">
-                <p className="queja-meta">
-                  <strong>{q.nombre}</strong> · {formatearFecha(q.creada_en)}
-                </p>
-                <p className="queja-texto">{q.texto}</p>
-              </li>
-            ))}
-          </ul>
+          <div className="marquee">
+            <div
+              className="marquee-track"
+              style={{ "--cantidad": quejas.length } as CSSProperties}
+            >
+              {[0, 1].map((copia) => (
+                <ul
+                  key={copia}
+                  className="marquee-grupo"
+                  aria-hidden={copia === 1}
+                >
+                  {quejas.map((q) => {
+                    const inicial =
+                      q.nombre.trim().charAt(0).toUpperCase() || "?";
+                    return (
+                      <li key={`${copia}-${q.id}`} className="queja">
+                        <span className="avatar" aria-hidden="true">
+                          {inicial}
+                        </span>
+                        <div className="queja-contenido">
+                          <p className="queja-meta">
+                            <strong>{q.nombre}</strong> ·{" "}
+                            {formatearFecha(q.creada_en)}
+                          </p>
+                          <p className="queja-texto">{q.texto}</p>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ))}
+            </div>
+          </div>
         )}
       </section>
 
       <footer className="pie">
         <p>
-          Desarrollado por{" "}
+          Built by{" "}
           <a
             href="https://instagram.com/only.nawe"
             target="_blank"

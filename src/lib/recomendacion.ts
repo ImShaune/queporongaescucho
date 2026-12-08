@@ -1,6 +1,6 @@
 import { sql } from "@/lib/db";
-import { obtenerCandidatas } from "@/lib/deezer";
-import { obtenerTema } from "@/lib/tema";
+import { obtenerCandidatas, type Candidata } from "@/lib/deezer";
+import { obtenerTemaExacto, obtenerResumenArtista } from "@/lib/tema";
 import { buscarSpotify, buscarYoutube } from "@/lib/links";
 
 export type Recomendacion = {
@@ -12,10 +12,14 @@ export type Recomendacion = {
     descripcion: string | null;
     spotifyUrl: string | null;
     youtubeUrl: string | null;
+    previewUrl: string | null;
 };
 
 // 0 = top global. Los demás son géneros de Deezer.
 const GENEROS = [0, 85, 132, 116, 106, 152, 165];
+
+// Cantidad máxima de canciones a probar buscando una descripción propia.
+const MAX_INTENTOS = 10;
 
 function hoyArgentina() {
     return new Intl.DateTimeFormat("en-CA", {
@@ -27,7 +31,8 @@ async function leerDelDia(fecha: string): Promise<Recomendacion | null> {
     const rows = (await sql`
     SELECT fecha::text AS fecha, artista, titulo, caratula,
            link_deezer AS "linkDeezer", descripcion,
-           spotify_url AS "spotifyUrl", youtube_url AS "youtubeUrl"
+           spotify_url AS "spotifyUrl", youtube_url AS "youtubeUrl",
+           preview_url AS "previewUrl"
     FROM recomendaciones
     WHERE fecha = ${fecha}
   `) as Recomendacion[];
@@ -57,11 +62,29 @@ export async function getRecomendacionDelDia(): Promise<Recomendacion> {
         throw new Error("No hay canciones candidatas para hoy");
     }
 
-    const elegida = candidatas[Math.floor(Math.random() * candidatas.length)];
+    const mezcladas: Candidata[] = [...candidatas].sort(() => Math.random() - 0.5);
+
+    // 1) Busca una descripción específica de la canción.
+    let elegida: Candidata = mezcladas[0];
+    let descripcion: string | null = null;
+
+    for (const c of mezcladas.slice(0, MAX_INTENTOS)) {
+        const tema = await obtenerTemaExacto(c.artista, c.titulo);
+        if (tema) {
+            elegida = c;
+            descripcion = tema;
+            break;
+        }
+    }
+
+    // 2) Si ninguna tiene descripción propia, usa la del artista de la primera.
+    if (!descripcion) {
+        elegida = mezcladas[0];
+        descripcion = await obtenerResumenArtista(elegida.artista);
+    }
 
     // Todo esto se busca una sola vez por día y queda guardado.
-    const [descripcion, spotifyUrl, youtubeUrl] = await Promise.all([
-        obtenerTema(elegida.artista, elegida.titulo),
+    const [spotifyUrl, youtubeUrl] = await Promise.all([
         buscarSpotify(elegida.artista, elegida.titulo),
         buscarYoutube(elegida.artista, elegida.titulo),
     ]);
@@ -70,11 +93,11 @@ export async function getRecomendacionDelDia(): Promise<Recomendacion> {
     await sql`
     INSERT INTO recomendaciones
       (fecha, artista, titulo, caratula, link_deezer, descripcion,
-       spotify_url, youtube_url)
+       spotify_url, youtube_url, preview_url)
     VALUES
       (${fecha}, ${elegida.artista}, ${elegida.titulo},
        ${elegida.caratula}, ${elegida.linkDeezer}, ${descripcion},
-       ${spotifyUrl}, ${youtubeUrl})
+       ${spotifyUrl}, ${youtubeUrl}, ${elegida.preview})
     ON CONFLICT (fecha) DO NOTHING
   `;
 
