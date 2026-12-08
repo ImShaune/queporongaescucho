@@ -1,6 +1,7 @@
 import { sql } from "@/lib/db";
 import { obtenerCandidatas } from "@/lib/deezer";
-import { obtenerDescripcion } from "@/lib/descripcion";
+import { obtenerTema } from "@/lib/tema";
+import { buscarSpotify, buscarYoutube } from "@/lib/links";
 
 export type Recomendacion = {
     fecha: string;
@@ -9,6 +10,8 @@ export type Recomendacion = {
     caratula: string | null;
     linkDeezer: string | null;
     descripcion: string | null;
+    spotifyUrl: string | null;
+    youtubeUrl: string | null;
 };
 
 // 0 = top global. Los demás son géneros de Deezer.
@@ -23,7 +26,8 @@ function hoyArgentina() {
 async function leerDelDia(fecha: string): Promise<Recomendacion | null> {
     const rows = (await sql`
     SELECT fecha::text AS fecha, artista, titulo, caratula,
-           link_deezer AS "linkDeezer", descripcion
+           link_deezer AS "linkDeezer", descripcion,
+           spotify_url AS "spotifyUrl", youtube_url AS "youtubeUrl"
     FROM recomendaciones
     WHERE fecha = ${fecha}
   `) as Recomendacion[];
@@ -54,19 +58,25 @@ export async function getRecomendacionDelDia(): Promise<Recomendacion> {
     }
 
     const elegida = candidatas[Math.floor(Math.random() * candidatas.length)];
-    const descripcion = await obtenerDescripcion(elegida.artista, elegida.titulo);
+
+    // Todo esto se busca una sola vez por día y queda guardado.
+    const [descripcion, spotifyUrl, youtubeUrl] = await Promise.all([
+        obtenerTema(elegida.artista, elegida.titulo),
+        buscarSpotify(elegida.artista, elegida.titulo),
+        buscarYoutube(elegida.artista, elegida.titulo),
+    ]);
 
     // Si dos visitas llegan al mismo tiempo, gana la primera y la otra lee esa.
-    const insertada = await sql`
+    await sql`
     INSERT INTO recomendaciones
-      (fecha, artista, titulo, caratula, link_deezer, descripcion)
+      (fecha, artista, titulo, caratula, link_deezer, descripcion,
+       spotify_url, youtube_url)
     VALUES
       (${fecha}, ${elegida.artista}, ${elegida.titulo},
-       ${elegida.caratula}, ${elegida.linkDeezer}, ${descripcion})
+       ${elegida.caratula}, ${elegida.linkDeezer}, ${descripcion},
+       ${spotifyUrl}, ${youtubeUrl})
     ON CONFLICT (fecha) DO NOTHING
-    RETURNING fecha::text AS fecha
   `;
-    console.log("Insert de recomendación:", fecha, "filas insertadas:", insertada.length);
 
     const final = await leerDelDia(fecha);
     if (!final) throw new Error("No se pudo guardar la recomendación de hoy");

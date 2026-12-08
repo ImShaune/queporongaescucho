@@ -86,7 +86,10 @@ export default async function Home({
             <div className="links">
               <a
                 className="boton"
-                href={`https://open.spotify.com/search/${busqueda}`}
+                href={
+                  cancion.spotifyUrl ??
+                  `https://open.spotify.com/search/${busqueda}`
+                }
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -94,7 +97,10 @@ export default async function Home({
               </a>
               <a
                 className="boton boton-secundario"
-                href={`https://www.youtube.com/results?search_query=${busqueda}`}
+                href={
+                  cancion.youtubeUrl ??
+                  `https://www.youtube.com/results?search_query=${busqueda}`
+                }
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -163,6 +169,19 @@ export default async function Home({
           </ul>
         )}
       </section>
+
+      <footer className="pie">
+        <p>
+          Desarrollado por{" "}
+          <a
+            href="https://instagram.com/only.nawe"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Nahuel
+          </a>
+        </p>
+      </footer>
     </main>
   );
 }

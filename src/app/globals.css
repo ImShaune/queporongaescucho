@@ -219,6 +219,16 @@ a:focus-visible {
   overflow-wrap: anywhere;
 }
 
+.pie a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pie a:hover {
+  opacity: 0.8;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
