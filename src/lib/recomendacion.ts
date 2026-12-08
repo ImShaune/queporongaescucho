@@ -1,5 +1,5 @@
 import { sql } from "@/lib/db";
-import { obtenerCandidatas, type Candidata } from "@/lib/deezer";
+import { obtenerCandidatas, previewFresco, type Candidata } from "@/lib/deezer";
 import { obtenerTemaExacto, obtenerResumenArtista } from "@/lib/tema";
 import { buscarSpotify, buscarYoutube } from "@/lib/links";
 
@@ -32,11 +32,17 @@ async function leerDelDia(fecha: string): Promise<Recomendacion | null> {
     SELECT fecha::text AS fecha, artista, titulo, caratula,
            link_deezer AS "linkDeezer", descripcion,
            spotify_url AS "spotifyUrl", youtube_url AS "youtubeUrl",
-           preview_url AS "previewUrl"
+           deezer_id AS "deezerId"
     FROM recomendaciones
     WHERE fecha = ${fecha}
-  `) as Recomendacion[];
-    return rows[0] ?? null;
+  `) as (Recomendacion & { deezerId: number | null })[];
+
+    const fila = rows[0];
+    if (!fila) return null;
+
+    // El preview de Deezer vence, así que se pide uno fresco en cada carga.
+    const previewUrl = fila.deezerId ? await previewFresco(fila.deezerId) : null;
+    return { ...fila, previewUrl };
 }
 
 export async function getRecomendacionDelDia(): Promise<Recomendacion> {
@@ -93,11 +99,11 @@ export async function getRecomendacionDelDia(): Promise<Recomendacion> {
     await sql`
     INSERT INTO recomendaciones
       (fecha, artista, titulo, caratula, link_deezer, descripcion,
-       spotify_url, youtube_url, preview_url)
+       spotify_url, youtube_url, deezer_id)
     VALUES
       (${fecha}, ${elegida.artista}, ${elegida.titulo},
        ${elegida.caratula}, ${elegida.linkDeezer}, ${descripcion},
-       ${spotifyUrl}, ${youtubeUrl}, ${elegida.preview})
+       ${spotifyUrl}, ${youtubeUrl}, ${elegida.id})
     ON CONFLICT (fecha) DO NOTHING
   `;
 
