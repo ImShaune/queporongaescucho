@@ -1,10 +1,19 @@
 "use server";
 
+import { createHash } from "crypto";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { sql } from "@/lib/db";
 
+const MAX_ENVIOS = 3;
+const VENTANA_MINUTOS = 10;
+
+function hashIp(ip: string) {
+    return createHash("sha256").update(ip).digest("hex");
+}
+
 export async function enviarQueja(formData: FormData) {
-    // Campo trampa: los humanos no lo ven, los bots suelen completarlo.
+    // Campo trampa: si viene completo, es un bot. Simulamos éxito.
     const trampa = String(formData.get("web") ?? "");
     if (trampa !== "") {
         redirect("/?enviada=1");
@@ -20,7 +29,26 @@ export async function enviarQueja(formData: FormData) {
         throw new Error("Queja inválida");
     }
 
-    await sql`INSERT INTO quejas (nombre, texto) VALUES (${nombre}, ${texto})`;
+    // En Vercel, x-forwarded-for trae la IP real del visitante.
+    const h = await headers();
+    const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "desconocida";
+    const ipHash = hashIp(ip);
+
+    const [{ count }] = await sql`
+    SELECT COUNT(*)::int AS count
+    FROM quejas
+    WHERE ip_hash = ${ipHash}
+      AND creada_en > NOW() - make_interval(mins => ${VENTANA_MINUTOS})
+  `;
+
+    if (count >= MAX_ENVIOS) {
+        redirect("/?error=limite");
+    }
+
+    await sql`
+    INSERT INTO quejas (nombre, texto, ip_hash)
+    VALUES (${nombre}, ${texto}, ${ipHash})
+  `;
 
     redirect("/?enviada=1");
 }

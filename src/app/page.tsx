@@ -1,4 +1,5 @@
-import { songs } from "@/data/songs";
+import { sql } from "@/lib/db";
+import { getRecomendacionDelDia } from "@/lib/recomendacion";
 import { enviarQueja } from "./actions";
 
 // Fecha de inicio de la serie. La recomendación N se calcula desde acá.
@@ -10,51 +11,100 @@ function numeroDelDia() {
   return Math.floor((hoyUTC - INICIO) / 86_400_000) + 1;
 }
 
+type Queja = {
+  id: number;
+  nombre: string;
+  texto: string;
+  creada_en: string;
+};
+
+function formatearFecha(iso: string) {
+  return new Date(iso).toLocaleDateString("es-AR", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "America/Argentina/Buenos_Aires",
+  });
+}
+
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ enviada?: string }>;
+  searchParams: Promise<{ enviada?: string; error?: string }>;
 }) {
-  const { enviada } = await searchParams;
+  const { enviada, error } = await searchParams;
   const n = numeroDelDia();
-  const cancion = songs[(n - 1) % songs.length];
+
+  let cancion = null as Awaited<ReturnType<typeof getRecomendacionDelDia>> | null;
+  try {
+    cancion = await getRecomendacionDelDia();
+  } catch (err) {
+    console.error("Error en recomendación del día:", err);
+    cancion = null;
+  }
+
+  const quejas = (await sql`
+    SELECT id, nombre, texto, creada_en
+    FROM quejas
+    WHERE oculta = FALSE
+    ORDER BY creada_en DESC
+    LIMIT 50
+  `) as Queja[];
+
+  const busqueda = cancion
+    ? encodeURIComponent(`${cancion.artista} ${cancion.titulo}`)
+    : "";
 
   return (
     <main className="pagina">
       <section className="recomendacion">
-        <h1 className="titulo">
-          Recomendación número {n}:
-          <span className="titulo-cancion">
-            {" "}
-            {cancion.artista} - {cancion.titulo}
-          </span>
-        </h1>
+        {cancion ? (
+          <>
+            <h1 className="titulo">
+              Recomendación #{n}:
+              <span className="titulo-cancion">
+                {" "}
+                {cancion.artista} - {cancion.titulo}
+              </span>
+            </h1>
 
-        <div className="caratula">
-          {/* Reemplazar por la carátula real cuando esté el paso de la API */}
-          <span>{cancion.artista}</span>
-        </div>
+            <div className="caratula">
+              {cancion.caratula ? (
+                <img
+                  src={cancion.caratula}
+                  alt={`Carátula de ${cancion.titulo}`}
+                />
+              ) : (
+                <span>{cancion.artista}</span>
+              )}
+            </div>
 
-        <p className="descripcion">{cancion.descripcion}</p>
+            {cancion.descripcion && (
+              <p className="descripcion">{cancion.descripcion}</p>
+            )}
 
-        <div className="links">
-          <a
-            className="boton"
-            href={cancion.spotify}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Escuchar en Spotify
-          </a>
-          <a
-            className="boton boton-secundario"
-            href={cancion.youtube}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Buscar en YouTube
-          </a>
-        </div>
+            <div className="links">
+              <a
+                className="boton"
+                href={`https://open.spotify.com/search/${busqueda}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Escuchar en Spotify
+              </a>
+              <a
+                className="boton boton-secundario"
+                href={`https://www.youtube.com/results?search_query=${busqueda}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Escuchar en YouTube
+              </a>
+            </div>
+          </>
+        ) : (
+          <p role="alert">No pudimos cargar la recomendación de hoy. Probá más tarde.</p>
+        )}
       </section>
 
       <section className="quejas">
@@ -62,6 +112,12 @@ export default async function Home({
 
         {enviada === "1" && (
           <p role="status">Gracias, tu queja fue registrada.</p>
+        )}
+        {error === "limite" && (
+          <p role="alert">
+            Envíaste muchas quejas seguidas, me vas a saturar la db, pelotudazo.
+            Volvé después.
+          </p>
         )}
 
         <form className="formulario" action={enviarQueja}>
@@ -89,6 +145,23 @@ export default async function Home({
             Enviar queja
           </button>
         </form>
+
+        <h3 className="subtitulo-chico">Quejas recientes</h3>
+
+        {quejas.length === 0 ? (
+          <p className="vacio">Todavía no hay quejas publicadas.</p>
+        ) : (
+          <ul className="lista-quejas">
+            {quejas.map((q) => (
+              <li key={q.id} className="queja">
+                <p className="queja-meta">
+                  <strong>{q.nombre}</strong> · {formatearFecha(q.creada_en)}
+                </p>
+                <p className="queja-texto">{q.texto}</p>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </main>
   );
