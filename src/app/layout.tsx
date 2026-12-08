@@ -10,8 +10,8 @@ const mono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Libro de quejas y música del día",
-  description: "Una canción random por día y un libro de quejas.",
+  title: "Poronga",
+  description: "Recomendación random de música diaria<3.",
 };
 
 export const viewport: Viewport = {
