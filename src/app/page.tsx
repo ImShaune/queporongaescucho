@@ -2,14 +2,20 @@ import type { CSSProperties } from "react";
 import { sql } from "@/lib/db";
 import { getRecomendacionDelDia } from "@/lib/recomendacion";
 import Detalle from "@/components/detalle";
+import NumeroDia from "@/components/numero-dia";
 import { enviarQueja } from "./actions";
 
-// Fecha de inicio de la serie. La recomendación N se calcula desde acá.
-const INICIO = Date.UTC(2026, 11, 1);
+// Día #1 de la serie: 8 de diciembre de 2026.
+const INICIO = Date.UTC(2026, 11, 8);
 
 function numeroDelDia() {
-  const hoy = new Date();
-  const hoyUTC = Date.UTC(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+  const [anio, mes, dia] = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Argentina/Buenos_Aires",
+  })
+    .format(new Date())
+    .split("-")
+    .map(Number);
+  const hoyUTC = Date.UTC(anio, mes - 1, dia);
   return Math.floor((hoyUTC - INICIO) / 86_400_000) + 1;
 }
 
@@ -70,7 +76,7 @@ export default async function Home({
         {cancion ? (
           <>
             <h1 className="titulo">
-              Recomendación #{n}:
+              Recomendación #<NumeroDia n={n} />:
               <span className="titulo-cancion">
                 {" "}
                 {cancion.artista} - {cancion.titulo}

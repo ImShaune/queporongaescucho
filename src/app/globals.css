@@ -448,3 +448,54 @@ a:focus-visible {
     display: none;
   }
 }
+
+/* Número de día que sube de abajo hacia arriba al cambiar. */
+.numero-dia {
+  display: inline-block;
+  height: 1.25em;
+  line-height: 1.25em;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+
+.numero-dia.rodando {
+  display: inline-grid;
+}
+
+.numero-saliente,
+.numero-entrante {
+  grid-area: 1 / 1;
+  display: block;
+}
+
+.numero-saliente {
+  animation: salir-arriba 500ms ease-in forwards;
+}
+
+.numero-entrante {
+  animation: entrar-desde-abajo 500ms ease-out forwards;
+}
+
+@keyframes salir-arriba {
+  from {
+    transform: translateY(0);
+    opacity: 1;
+  }
+
+  to {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+}
+
+@keyframes entrar-desde-abajo {
+  from {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
