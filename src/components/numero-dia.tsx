@@ -2,31 +2,32 @@
 
 import { useEffect, useState } from "react";
 
-const CLAVE = "ultimoNumeroDia";
+// Duración total del conteo, en milisegundos.
+const DURACION_MS = 1200;
 
 export default function NumeroDia({ n }: { n: number }) {
-    const [anterior, setAnterior] = useState<number | null>(null);
+    const [valor, setValor] = useState(0);
 
     useEffect(() => {
-        let t: ReturnType<typeof setTimeout> | undefined;
-        const prev = Number(localStorage.getItem(CLAVE));
-        localStorage.setItem(CLAVE, String(n));
-
-        if (prev && prev !== n) {
-            setAnterior(prev);
-            t = setTimeout(() => setAnterior(null), 600);
+        // Con movimiento reducido, muestra el número directo.
+        const reducir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (reducir || n <= 0) {
+            setValor(n);
+            return;
         }
-        return () => clearTimeout(t);
+
+        let frame = 0;
+        const inicio = performance.now();
+
+        const paso = (ahora: number) => {
+            const progreso = Math.min((ahora - inicio) / DURACION_MS, 1);
+            setValor(Math.round(n * progreso));
+            if (progreso < 1) frame = requestAnimationFrame(paso);
+        };
+
+        frame = requestAnimationFrame(paso);
+        return () => cancelAnimationFrame(frame);
     }, [n]);
 
-    if (anterior === null) {
-        return <span className="numero-dia">{n}</span>;
-    }
-
-    return (
-        <span className="numero-dia rodando" aria-label={String(n)}>
-            <span className="numero-saliente" aria-hidden="true">{anterior}</span>
-            <span className="numero-entrante" aria-hidden="true">{n}</span>
-        </span>
-    );
+    return <span className="numero-dia">{valor}</span>;
 }
