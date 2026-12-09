@@ -1,5 +1,5 @@
 import { sql } from "@/lib/db";
-import { obtenerCandidatas, previewFresco, type Candidata } from "@/lib/deezer";
+import { obtenerCandidatas, type Candidata } from "@/lib/deezer";
 import { obtenerTemaExacto, obtenerResumenArtista } from "@/lib/tema";
 import { buscarSpotify, buscarYoutube } from "@/lib/links";
 
@@ -35,14 +35,17 @@ async function leerDelDia(fecha: string): Promise<Recomendacion | null> {
            deezer_id AS "deezerId"
     FROM recomendaciones
     WHERE fecha = ${fecha}
-  `) as (Recomendacion & { deezerId: number | null })[];
+  `) as (Omit<Recomendacion, "previewUrl"> & { deezerId: number | null })[];
 
     const fila = rows[0];
     if (!fila) return null;
 
-    // El preview de Deezer vence, así que se pide uno fresco en cada carga.
-    const previewUrl = fila.deezerId ? await previewFresco(fila.deezerId) : null;
-    return { ...fila, previewUrl };
+    // El audio se sirve desde nuestro propio dominio, con una URL fresca en cada pedido.
+    const { deezerId, ...resto } = fila;
+    return {
+        ...resto,
+        previewUrl: deezerId ? `/api/preview/${deezerId}` : null,
+    };
 }
 
 export async function getRecomendacionDelDia(): Promise<Recomendacion> {
