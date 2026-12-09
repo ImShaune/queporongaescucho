@@ -1,8 +1,11 @@
 import type { CSSProperties } from "react";
 import { sql } from "@/lib/db";
 import { getRecomendacionDelDia } from "@/lib/recomendacion";
+import { estadoLike } from "@/lib/likes";
 import Detalle from "@/components/detalle";
 import NumeroDia from "@/components/numero-dia";
+import LikeBoton from "@/components/like-boton";
+import CuentaRegresiva from "@/components/cuenta-regresiva";
 import { enviarQueja } from "./actions";
 
 // Día #1 de la serie: 8 de diciembre de 2026.
@@ -17,6 +20,17 @@ function numeroDelDia() {
     .map(Number);
   const hoyUTC = Date.UTC(anio, mes - 1, dia);
   return Math.floor((hoyUTC - INICIO) / 86_400_000) + 1;
+}
+
+// Medianoche de Buenos Aires (UTC-3) del día siguiente, en milisegundos.
+function proximaMedianocheMs() {
+  const [anio, mes, dia] = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Argentina/Buenos_Aires",
+  })
+    .format(new Date())
+    .split("-")
+    .map(Number);
+  return Date.UTC(anio, mes - 1, dia + 1, 3);
 }
 
 type Queja = {
@@ -57,6 +71,8 @@ export default async function Home({
     console.error("Error en recomendación del día:", err);
     cancion = null;
   }
+
+  const like = cancion ? await estadoLike(cancion.fecha) : null;
 
   const quejas = (await sql`
     SELECT id, nombre, texto, creada_en
@@ -119,7 +135,18 @@ export default async function Home({
               >
                 Escuchar en YouTube
               </a>
+              {like && (
+                <div className="like-wrap">
+                  <LikeBoton
+                    fecha={cancion.fecha}
+                    likedInicial={like.liked}
+                    countInicial={like.count}
+                  />
+                </div>
+              )}
             </div>
+
+            <CuentaRegresiva hasta={proximaMedianocheMs()} />
           </>
         ) : (
           <p role="alert">
@@ -134,6 +161,10 @@ export default async function Home({
         {enviada === "1" && (
           <p role="status">Gracias, tu queja fue registrada.</p>
         )}
+
+        {error === "campos" && (
+          <p role="alert">Completá el nombre y la queja antes de enviar.</p>
+        )}
         {error === "limite" && (
           <p role="alert">
             Envíaste muchas quejas seguidas, me vas a saturar la db, pelotudazo.
@@ -143,13 +174,29 @@ export default async function Home({
 
         <form className="formulario" action={enviarQueja}>
           <label className="campo">
-            <span>Nombre</span>
-            <input name="nombre" type="text" required maxLength={60} />
+            <span>
+              Nombre <span aria-hidden="true">*</span>
+            </span>
+            <input
+              name="nombre"
+              type="text"
+              required
+              aria-required="true"
+              maxLength={60}
+            />
           </label>
 
           <label className="campo">
-            <span>Tu queja</span>
-            <textarea name="texto" required maxLength={1000} rows={5} />
+            <span>
+              Tu queja <span aria-hidden="true">*</span>
+            </span>
+            <textarea
+              name="texto"
+              required
+              aria-required="true"
+              maxLength={1000}
+              rows={5}
+            />
           </label>
 
           {/* Campo trampa: invisible para humanos, los bots lo completan. */}

@@ -22,11 +22,12 @@ export async function enviarQueja(formData: FormData) {
     const nombre = String(formData.get("nombre") ?? "").trim();
     const texto = String(formData.get("texto") ?? "").trim();
 
-    if (nombre.length < 1 || nombre.length > 60) {
-        throw new Error("Nombre inválido");
+    // Ambos campos son obligatorios. Si falta alguno, volvemos con un aviso.
+    if (nombre.length === 0 || texto.length === 0) {
+        redirect("/?error=campos");
     }
-    if (texto.length < 1 || texto.length > 1000) {
-        throw new Error("Queja inválida");
+    if (nombre.length > 60 || texto.length > 1000) {
+        redirect("/?error=campos");
     }
 
     // En Vercel, x-forwarded-for trae la IP real del visitante.
@@ -34,12 +35,12 @@ export async function enviarQueja(formData: FormData) {
     const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "desconocida";
     const ipHash = hashIp(ip);
 
-    const [{ count }] = await sql`
+    const [{ count }] = (await sql`
     SELECT COUNT(*)::int AS count
     FROM quejas
     WHERE ip_hash = ${ipHash}
       AND creada_en > NOW() - make_interval(mins => ${VENTANA_MINUTOS})
-  `;
+  `) as { count: number }[];
 
     if (count >= MAX_ENVIOS) {
         redirect("/?error=limite");
